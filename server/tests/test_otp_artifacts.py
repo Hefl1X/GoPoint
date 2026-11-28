@@ -103,7 +103,10 @@ def test_repacked_schedule_and_fresher_report_skip_both_builds(
     assert platform.stop.point == service.shape[platform.point_index]
 
 
-def test_short_origin_and_alternative_stop_survive_the_gtfs_release(tmp_path: Path) -> None:
+@pytest.mark.parametrize("estimated", [False, True])
+def test_short_origin_and_alternative_stop_survive_the_gtfs_release(
+    tmp_path: Path, estimated: bool
+) -> None:
     osm = tmp_path / "city.pbf"
     osm.write_bytes(b"street source")
     day = ScheduleDay("23", "ЕЖЕДНЕВНО", ScheduleDayKind.DAILY)
@@ -140,11 +143,13 @@ def test_short_origin_and_alternative_stop_survive_the_gtfs_release(tmp_path: Pa
             ],
         )
         sources.append((schedule, path))
+        omitted = (3,) if estimated and number == "29" else ()
         reviews[service_id_for(schedule)] = ReviewedAlignment(
             alignment_signature(schedule, path, include_departures=True),
-            tuple(range(len(path.stops))),
+            tuple(i for i in range(len(path.stops)) if i + 1 not in omitted),
             "Сверены схемы поездок",
             allow_trip_variants=True,
+            omitted_stop_sequences=omitted,
         )
 
     assert not build_gtfs(sources, WINDOW).tables
@@ -162,12 +167,19 @@ def test_short_origin_and_alternative_stop_survive_the_gtfs_release(tmp_path: Pa
                 "requested_groups": 2,
                 "parsed_groups": 2,
                 "exported_groups": 2,
+                "estimated_groups": int(estimated),
+                "estimated_services": ["bus-29-A-23"] if estimated else [],
             }
         },
     )
     release = prepare_release(tmp_path / "store", osm, directory, {}, IMAGE, _Builder())
     snapshot = load_release_schedule(release)
-    assert snapshot.complete_coverage
+    assert snapshot.complete_coverage is not estimated
+    alternative = (
+        {("29-1", "29-4"): (1200, 1380)}
+        if estimated
+        else {("29-1", "29-3", "29-4"): (1200, 1260, 1380)}
+    )
     assert {
         tuple(binding.platform.stop.id for binding in service.bindings): tuple(
             time.arrival for time in service.trips[0].stop_times
@@ -175,10 +187,9 @@ def test_short_origin_and_alternative_stop_survive_the_gtfs_release(tmp_path: Pa
         for service in snapshot.services
     } == {
         ("29-1", "29-2", "29-4"): (600, 660, 720),
-        ("29-1", "29-3", "29-4"): (1200, 1260, 1380),
         ("64-1", "64-2", "64-3"): (1200, 1260, 1380),
         ("64-2", "64-3"): (600, 720),
-    }
+    } | alternative
 
 
 def test_changed_bindings_create_version_and_inconsistent_bindings_block_publication(

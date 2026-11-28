@@ -124,6 +124,48 @@ def _review_trip_patterns(sources: Sources, timing_issues: set[str]) -> dict[str
     return variants
 
 
+def _schedule_sources(
+    archive: ScheduleArchive,
+    metadata: ScheduleArchive,
+    groups: Sequence[ScheduleGroup],
+    paths: Mapping[tuple[str, Direction], LinePath],
+    reviews: Mapping[str, ReviewedAlignment],
+) -> tuple[Sources, dict[str, str], bool]:
+    http_complete = True
+    sources: Sources = []
+    schedule_errors: dict[str, str] = {}
+    for group in sorted(groups, key=lambda group: group.key):
+        stops, table = group_content_requests(group)
+        day_params = {key: value for key, value in stops.params.items() if key != "sch"}
+        try:
+            stops_body, table_body = _read(archive, stops), _read(archive, table)
+            raw_days = _read(metadata, ScheduleRequest("stops", stops.url, day_params))
+        except MissingScheduleResponseError as exc:
+            http_complete = False
+            schedule_errors["-".join(group.key)] = str(exc)
+            continue
+        route_info, direction = group.route, group.direction
+        route = ScheduleRoute(route_info.type, route_info.marsh, route_info.name, direction)
+        try:
+            schedule = parse_route_schedule(
+                table_body.decode("utf-8"),
+                stops_body.decode("utf-8"),
+                raw_days.decode("utf-8"),
+                route=route,
+                day_id=group.day_id,
+            )
+        except (TsugaetFormatError, UnicodeError) as exc:
+            schedule_errors["-".join(group.key)] = str(exc)
+            continue
+        review = reviews.get(service_id_for(schedule))
+        geometry_direction = review.geometry_direction if review else None
+        path = paths.get((route.line_id, geometry_direction or direction))
+        if path is not None and path.direction is not direction:
+            path = path.model_copy(update={"direction": direction})
+        sources.append((schedule, path))
+    return sources, schedule_errors, http_complete
+
+
 def audit(
     archive: ScheduleArchive,
     metadata: ScheduleArchive,
@@ -132,9 +174,17 @@ def audit(
     window: ServiceWindow,
     *,
     reviews: Mapping[str, ReviewedAlignment] | None = None,
+    estimated_reviews: Mapping[str, ReviewedAlignment] | None = None,
 ) -> dict[str, object]:
     if output.exists():
         raise FileExistsError(f"Укажите новый каталог GTFS: {output}")
+    confirmed = reviews or {}
+    estimated = estimated_reviews or {}
+    if confirmed.keys() & estimated.keys():
+        raise ValueError("Одна группа указана и в подтверждённых, и в оценочных привязках")
+    if any(review.omitted_stop_sequences for review in confirmed.values()):
+        raise ValueError("Пропуски остановок разрешены только для оценочных привязок")
+    reviews = dict(confirmed) | dict(estimated)
     http_complete = True
     paths: dict[tuple[str, Direction], LinePath] = {}
     geometry_issues: list[dict[str, object]] = []
@@ -166,34 +216,10 @@ def audit(
         for line_id, path in batch.items():
             paths[line_id, direction] = path
 
-    sources: Sources = []
-    schedule_errors: dict[str, str] = {}
-    for group in sorted(groups, key=lambda group: group.key):
-        stops, table = group_content_requests(group)
-        day_params = {key: value for key, value in stops.params.items() if key != "sch"}
-        try:
-            stops_body, table_body = _read(archive, stops), _read(archive, table)
-            raw_days = _read(metadata, ScheduleRequest("stops", stops.url, day_params))
-        except MissingScheduleResponseError as exc:
-            http_complete = False
-            schedule_errors["-".join(group.key)] = str(exc)
-            continue
-        route_info, direction = group.route, group.direction
-        route = ScheduleRoute(route_info.type, route_info.marsh, route_info.name, direction)
-        try:
-            schedule = parse_route_schedule(
-                table_body.decode("utf-8"),
-                stops_body.decode("utf-8"),
-                raw_days.decode("utf-8"),
-                route=route,
-                day_id=group.day_id,
-            )
-        except (TsugaetFormatError, UnicodeError) as exc:
-            schedule_errors["-".join(group.key)] = str(exc)
-            continue
-        sources.append((schedule, paths.get((route.line_id, direction))))
-
-    reviews = reviews or {}
+    sources, schedule_errors, schedules_complete = _schedule_sources(
+        archive, metadata, groups, paths, reviews
+    )
+    http_complete = http_complete and schedules_complete
     conflicts = _platform_conflicts(sources, reviews)
     excluded = {service for related in conflicts.values() for service in related}
     build = build_gtfs(
@@ -235,6 +261,26 @@ def audit(
             key: {"exported": key in applied, "evidence": row.evidence, "signature": row.signature}
             for key, row in sorted(reviews.items())
         }
+    if estimated:
+        estimated_services = sorted(
+            row.service_id for row in exported if row.service_id in estimated
+        )
+        counts["estimated_groups"] = len(estimated_services)
+        counts["estimated_services"] = estimated_services
+        counts["omitted_stops"] = {
+            service: [
+                {
+                    "sequence": row.stop.sequence,
+                    "source_id": row.stop.source_id,
+                    "name": row.stop.name,
+                }
+                for row in schedule.stops
+                if row.stop.sequence in estimated[service].omitted_stop_sequences
+            ]
+            for schedule, _ in sources
+            if (service := service_id_for(schedule)) in estimated
+            and estimated[service].omitted_stop_sequences
+        }
     write_snapshot(
         output,
         window,
@@ -250,6 +296,7 @@ def main() -> int:
     parser.add_argument("--metadata", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--stop-reviews", type=Path)
+    parser.add_argument("--estimated-stop-reviews", type=Path)
     parser.add_argument("--service-start", type=date.fromisoformat, required=True)
     parser.add_argument("--service-end", type=date.fromisoformat, required=True)
     args = parser.parse_args()
@@ -257,9 +304,15 @@ def main() -> int:
         archive = ScheduleArchive(args.archive)
         metadata = ScheduleArchive(args.metadata)
         groups = inventory_groups(args.metadata, metadata)
+        review_format = TypeAdapter(dict[str, ReviewedAlignment])
         reviews = (
-            TypeAdapter(dict[str, ReviewedAlignment]).validate_json(args.stop_reviews.read_bytes())
-            if args.stop_reviews is not None
+            review_format.validate_json(args.stop_reviews.read_bytes())
+            if args.stop_reviews
+            else None
+        )
+        estimated = (
+            review_format.validate_json(args.estimated_stop_reviews.read_bytes())
+            if args.estimated_stop_reviews
             else None
         )
         result = audit(
@@ -269,6 +322,7 @@ def main() -> int:
             args.output,
             ServiceWindow(args.service_start, args.service_end),
             reviews=reviews,
+            estimated_reviews=estimated,
         )
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")

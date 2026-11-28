@@ -252,13 +252,14 @@ def _add_services(
         return ()
 
     variants: list[ServiceVariant] = []
+    by_sequence = {binding.scheduled.sequence: binding for binding in bindings}
     for index, (sequences, variant_trips) in enumerate(sorted(by_stops.items()), 1):
         service_id = source_id if sequences == original else f"{source_id}-variant-{index}"
         rows.add(
             schedule,
             path,
             window,
-            tuple(bindings[i - 1] for i in sequences),
+            tuple(by_sequence[i] for i in sequences),
             tuple(variant_trips),
             service_id=service_id,
             corrected_geometry=corrected_geometry,
@@ -288,17 +289,28 @@ def build_gtfs(
         )
         trip_count = 0
         variants: tuple[ServiceVariant, ...] = ()
-        if path is not None and not bindings.issues and result.trips:
+        trips = result.trips
+        if review and review.omitted_stop_sequences:
+            omitted = set(review.omitted_stop_sequences)
+            trips = tuple(
+                ScheduledTrip(calls)
+                for trip in trips
+                if len(
+                    calls := tuple(call for call in trip.calls if call.stop.sequence not in omitted)
+                )
+                >= 2
+            )
+        if path is not None and not bindings.issues and trips:
             variants = _add_services(
                 rows,
                 schedule,
                 bindings.corrected_path or path,
                 window,
                 bindings.stops,
-                result.trips,
+                trips,
                 corrected_geometry=bindings.corrected_path is not None,
             )
-            trip_count = len(result.trips)
+            trip_count = len(trips)
         coverage[service_id] = ServiceCoverage(
             service_id, trip_count, bindings.stops, bindings.issues, result.issues, variants
         )

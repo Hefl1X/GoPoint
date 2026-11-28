@@ -9,7 +9,7 @@ from enum import StrEnum
 from itertools import pairwise
 
 from app.domain.geo import distance_m
-from app.domain.models import LinePath, RouteStop, Stop
+from app.domain.models import Direction, LinePath, RouteStop, Stop
 from app.domain.schedule import RouteSchedule, ScheduleStop
 
 
@@ -36,6 +36,8 @@ class ReviewedAlignment:
     evidence: str
     insertion: ReviewedPlatformInsertion | None = None
     allow_trip_variants: bool = False
+    geometry_direction: Direction | None = None
+    omitted_stop_sequences: tuple[int, ...] = ()
 
 
 class BindingIssueKind(StrEnum):
@@ -162,8 +164,8 @@ def _bind_review(
         != alignment_signature(
             schedule,
             path,
-            include_shape=review.insertion is not None,
-            include_departures=review.allow_trip_variants,
+            include_shape=review.insertion is not None or review.geometry_direction is not None,
+            include_departures=review.allow_trip_variants or bool(review.omitted_stop_sequences),
         )
         or not review.evidence.strip()
     ):
@@ -175,8 +177,13 @@ def _bind_review(
             return invalid
         path = corrected
     orders = review.platform_orders
+    omitted = set(review.omitted_stop_sequences)
+    scheduled = tuple(row for row in schedule.stops if row.stop.sequence not in omitted)
     if (
-        len(orders) != len(schedule.stops)
+        len(orders) != len(scheduled)
+        or (omitted and len(orders) < 2)
+        or len(schedule.stops) - len(scheduled) != len(omitted)
+        or len(omitted) != len(review.omitted_stop_sequences)
         or any(not 0 <= order < len(path.stops) for order in orders)
         or any(a >= b for a, b in pairwise(orders))
         or (
@@ -188,7 +195,7 @@ def _bind_review(
     return StopBindings(
         stops=tuple(
             StopBinding(row.stop, path.stops[order])
-            for row, order in zip(schedule.stops, orders, strict=True)
+            for row, order in zip(scheduled, orders, strict=True)
         ),
         corrected_path=corrected,
     )

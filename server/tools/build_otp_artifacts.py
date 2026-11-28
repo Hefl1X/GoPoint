@@ -121,11 +121,15 @@ def prepare_release(
     tables, info, window = _read_schedule(schedule_dir / "schedule.gtfs.zip")
     coverage = (schedule_dir / "coverage.json").read_bytes()
     bindings = binding_data(published_coverage(coverage, window))
-    schedule_sha = _digest(
-        canonical_json(
-            [info, {name: _digest(data) for name, data in tables.items()}, _digest(bindings)]
-        )
-    )
+    schedule_inputs: list[object] = [
+        info,
+        {name: _digest(data) for name, data in tables.items()},
+        _digest(bindings),
+    ]
+    audit = json.loads(coverage).get("audit")
+    if audit and (estimated := audit.get("estimated_services")):
+        schedule_inputs.append(estimated)
+    schedule_sha = _digest(canonical_json(schedule_inputs))
     osm_sha = file_digest(osm)
     street_config = {
         key: value

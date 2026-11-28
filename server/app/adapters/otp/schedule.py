@@ -30,6 +30,7 @@ class _CityAudit(BaseModel):
     requested_groups: int | None = None
     parsed_groups: int | None = None
     exported_groups: int | None = None
+    estimated_groups: int = 0
 
 
 class _CoverageReport(BaseModel):
@@ -58,6 +59,7 @@ def _published_coverage(
         del result[row.service_id]
         if sum(variant.trip_count for variant in row.variants) != row.trip_count:
             raise ArtifactError(f"Число рейсов вариантов группы {row.service_id} не совпало")
+        bindings = {binding.scheduled.sequence: binding for binding in row.bindings}
         for variant in row.variants:
             sequences = variant.stop_sequences
             if (
@@ -68,7 +70,7 @@ def _published_coverage(
                 )
                 or variant.trip_count < 1
                 or len(sequences) < 2
-                or any(not 1 <= position <= len(row.bindings) for position in sequences)
+                or any(position not in bindings for position in sequences)
                 or any(a >= b for a, b in pairwise(sequences))
             ):
                 raise ArtifactError(f"Некорректный вариант группы {row.service_id}")
@@ -76,7 +78,7 @@ def _published_coverage(
                 row,
                 service_id=variant.service_id,
                 trip_count=variant.trip_count,
-                bindings=tuple(row.bindings[position - 1] for position in sequences),
+                bindings=tuple(bindings[position] for position in sequences),
                 variants=(),
             )
     return result
@@ -267,6 +269,7 @@ def read_published_schedule(
     complete = (
         audit is not None
         and audit.http_complete
+        and audit.estimated_groups == 0
         and (
             audit.requested_groups
             == audit.parsed_groups
