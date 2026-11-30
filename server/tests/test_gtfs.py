@@ -131,6 +131,45 @@ def test_review_with_trip_variants_also_expires_when_departures_change() -> None
     assert bind_stops(changed, path, review).issues[0].kind is BindingIssueKind.INVALID_REVIEW
 
 
+def test_repaired_ring_preserves_return_calls_and_repeated_terminal() -> None:
+    schedule, path = _source()
+    schedule = replace(
+        schedule,
+        stops=(*schedule.stops, StopSchedule(ScheduleStop("101", 3, "Первый"), (86700,))),
+    )
+    repaired = path.model_copy(
+        update={
+            "points": [*path.points, path.points[0]],
+            "stops": [*path.stops, path.stops[0].model_copy(update={"order": 2, "point_index": 2})],
+        }
+    )
+    review = ReviewedAlignment(
+        alignment_signature(schedule, path, include_shape=True, include_departures=True),
+        (0, 1, 2),
+        "Обратная часть кольца восстановлена из сохранённой линии",
+        replacement_path=repaired,
+    )
+    assert not build_gtfs([(schedule, path)], WINDOW).tables
+    build = build_gtfs([(schedule, path)], WINDOW, reviews={"bus-8-A-11": review})
+    times = next(table.rows for table in build.tables if table.name == "stop_times.txt")
+    assert [(row[1], row[3]) for row in times] == [
+        ("23:59:43", "201"),
+        ("24:02:21", "202"),
+        ("24:05:00", "201"),
+    ]
+    assert bind_stops(schedule, path, review).corrected_path == repaired
+    for invalid in (
+        repaired.model_copy(update={"direction": Direction.B}),
+        repaired.model_copy(update={"line_id": "bus-other"}),
+        repaired.model_copy(update={"stops": list(reversed(repaired.stops))}),
+    ):
+        assert bind_stops(schedule, path, replace(review, replacement_path=invalid)).issues
+    changed = replace(
+        schedule, stops=(*schedule.stops[:-1], replace(schedule.stops[-1], departures=(86800,)))
+    )
+    assert bind_stops(changed, path, review).issues
+
+
 def test_review_inserts_verified_platform_without_changing_original_geometry_or_times() -> None:
     schedule, path = _source()
     first, last = schedule.stops

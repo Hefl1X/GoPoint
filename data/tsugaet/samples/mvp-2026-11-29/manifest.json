@@ -1,0 +1,34 @@
+{
+  "captured_on": "2026-11-29",
+  "purpose": "Разрешённая владельцем дозагрузка колец №31/65 и сведений об остановке №29",
+  "requests": [
+    {
+      "file": "trasses-B.json",
+      "url": "https://map.nskgortrans.ru/trasses.php?r=1-31-B-31%7C1-065-B-65%7C2-29-B-29%7C",
+      "status": 200,
+      "bytes": 39907,
+      "sha256": "8d29b63d5499be69762b2c5089c73a9b113447cd455c868870cff6f62574c2d4"
+    },
+    {
+      "file": "sklady-platforms.xml",
+      "url": "https://nskgortrans.ru/components/com_planrasp/helpers/grasp.php?i=2345",
+      "status": 200,
+      "bytes": 23,
+      "sha256": "dc29572599f584325c14e641d25514d44d2a50774a78729937fd969c48b38ab0"
+    },
+    {
+      "file": "sklady-search.txt",
+      "url": "https://nskgortrans.ru/components/com_planrasp/helpers/grasp.php?q=%D0%A1%D0%BA%D0%BB%D0%B0%D0%B4%D1%8B&typeview=stops",
+      "status": 200,
+      "bytes": 93,
+      "sha256": "b8e8dbade6308d70fd500526d0e9c5fc6bb11605ae52e62d9ea47b2cb5dfdd7f"
+    },
+    {
+      "file": "sklady-current-platforms.xml",
+      "url": "https://nskgortrans.ru/components/com_planrasp/helpers/grasp.php?i=2190",
+      "status": 200,
+      "bytes": 159,
+      "sha256": "a45e780a44946056ca28426fb91a240a5ceb39f4b0e98aac8816eebd2f8861d0"
+    }
+  ]
+}

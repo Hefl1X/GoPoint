@@ -103,9 +103,9 @@ def test_repacked_schedule_and_fresher_report_skip_both_builds(
     assert platform.stop.point == service.shape[platform.point_index]
 
 
-@pytest.mark.parametrize("estimated", [False, True])
+@pytest.mark.parametrize("estimated,omit", [(False, False), (True, True), (True, False)])
 def test_short_origin_and_alternative_stop_survive_the_gtfs_release(
-    tmp_path: Path, estimated: bool
+    tmp_path: Path, estimated: bool, omit: bool
 ) -> None:
     osm = tmp_path / "city.pbf"
     osm.write_bytes(b"street source")
@@ -143,7 +143,7 @@ def test_short_origin_and_alternative_stop_survive_the_gtfs_release(
             ],
         )
         sources.append((schedule, path))
-        omitted = (3,) if estimated and number == "29" else ()
+        omitted = (3,) if omit and number == "29" else ()
         reviews[service_id_for(schedule)] = ReviewedAlignment(
             alignment_signature(schedule, path, include_departures=True),
             tuple(i for i in range(len(path.stops)) if i + 1 not in omitted),
@@ -169,16 +169,15 @@ def test_short_origin_and_alternative_stop_survive_the_gtfs_release(
                 "exported_groups": 2,
                 "estimated_groups": int(estimated),
                 "estimated_services": ["bus-29-A-23"] if estimated else [],
+                "omitted_stops": {"bus-29-A-23": [{"sequence": 3}]} if omit else {},
             }
         },
     )
     release = prepare_release(tmp_path / "store", osm, directory, {}, IMAGE, _Builder())
     snapshot = load_release_schedule(release)
-    assert snapshot.complete_coverage is not estimated
+    assert snapshot.complete_coverage is not omit
     alternative = (
-        {("29-1", "29-4"): (1200, 1380)}
-        if estimated
-        else {("29-1", "29-3", "29-4"): (1200, 1260, 1380)}
+        {("29-1", "29-4"): (1200, 1380)} if omit else {("29-1", "29-3", "29-4"): (1200, 1260, 1380)}
     )
     assert {
         tuple(binding.platform.stop.id for binding in service.bindings): tuple(

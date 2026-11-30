@@ -38,6 +38,7 @@ class ReviewedAlignment:
     allow_trip_variants: bool = False
     geometry_direction: Direction | None = None
     omitted_stop_sequences: tuple[int, ...] = ()
+    replacement_path: LinePath | None = None
 
 
 class BindingIssueKind(StrEnum):
@@ -164,13 +165,32 @@ def _bind_review(
         != alignment_signature(
             schedule,
             path,
-            include_shape=review.insertion is not None or review.geometry_direction is not None,
-            include_departures=review.allow_trip_variants or bool(review.omitted_stop_sequences),
+            include_shape=(
+                review.insertion is not None
+                or review.geometry_direction is not None
+                or review.replacement_path is not None
+            ),
+            include_departures=(
+                review.allow_trip_variants
+                or bool(review.omitted_stop_sequences)
+                or review.replacement_path is not None
+            ),
         )
         or not review.evidence.strip()
     ):
         return invalid
     corrected = None
+    if review.replacement_path is not None:
+        corrected = review.replacement_path
+        if (
+            review.insertion is not None
+            or review.omitted_stop_sequences
+            or corrected.line_id != path.line_id
+            or corrected.direction != path.direction
+            or not _geometry_is_ordered(corrected)
+        ):
+            return invalid
+        path = corrected
     if review.insertion is not None:
         corrected = _with_inserted_platform(path, review.insertion)
         if corrected is None:

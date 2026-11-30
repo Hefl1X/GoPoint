@@ -31,6 +31,7 @@ class _CityAudit(BaseModel):
     parsed_groups: int | None = None
     exported_groups: int | None = None
     estimated_groups: int = 0
+    omitted_stops: dict[str, list[dict[str, str | int]]] | None = None
 
 
 class _CoverageReport(BaseModel):
@@ -269,7 +270,9 @@ def read_published_schedule(
     complete = (
         audit is not None
         and audit.http_complete
-        and audit.estimated_groups == 0
+        # Оценочная точность площадок не означает пропуск расписания. Старые
+        # оценочные отчёты без явного списка пропусков остаются неполными.
+        and (audit.estimated_groups == 0 or audit.omitted_stops == {})
         and (
             audit.requested_groups
             == audit.parsed_groups
