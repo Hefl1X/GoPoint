@@ -1,4 +1,4 @@
-// Общие элементы интерфейса GoPoint.
+// Общие элементы интерфейса Доступная поездка.
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { MUTED_COLOR, TYPE_COLOR, lowFloorLabel } from '../domain/transport';

@@ -1,4 +1,4 @@
-// Порт сервера GoPoint. Реализация: adapters/api.
+// Порт сервера Доступная поездка. Реализация: adapters/api.
 import type { Journey, RouteCheck, RoutePlan, RoutePoints } from '../domain/journey';
 import type {
   Bounds,

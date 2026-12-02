@@ -235,14 +235,14 @@ describe('предложение установить после первого 
     renderApp(<MapScreen route={{ name: 'map', vehicleId: null }} />, {
       installer: fakeInstaller('prompt'),
     });
-    expect(screen.queryByText('Установить «GoPoint»')).not.toBeInTheDocument();
+    expect(screen.queryByText('Установить «Доступная поездка»')).not.toBeInTheDocument();
   });
 
   it('Android: «Установить» открывает окно браузера', async () => {
     const installer = fakeInstaller('prompt');
     renderApp(<MapScreen route={{ name: 'map', vehicleId: null }} />, { trip: TRIP, installer });
     await screen.findByRole('region', { name: 'Маршрут' });
-    const banner = screen.getByRole('region', { name: 'Установить «GoPoint»' });
+    const banner = screen.getByRole('region', { name: 'Установить «Доступная поездка»' });
     fireEvent.click(within(banner).getByRole('button', { name: 'Установить' }));
     expect(installer.promptMock).toHaveBeenCalledTimes(1);
   });
@@ -254,13 +254,15 @@ describe('предложение установить после первого 
       installer: fakeInstaller('ios'),
       store,
     });
-    const banner = await screen.findByRole('region', { name: 'Установить «GoPoint»' });
+    const banner = await screen.findByRole('region', { name: 'Установить «Доступная поездка»' });
     expect(within(banner).getByRole('link', { name: 'Как установить' })).toHaveAttribute(
       'href',
       '#/install',
     );
     fireEvent.click(within(banner).getByRole('button', { name: 'Не сейчас' }));
-    expect(screen.queryByRole('region', { name: 'Установить «GoPoint»' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Установить «Доступная поездка»' }),
+    ).not.toBeInTheDocument();
     first.unmount();
     renderApp(<MapScreen route={{ name: 'map', vehicleId: null }} />, {
       trip: TRIP,
@@ -268,7 +270,7 @@ describe('предложение установить после первого 
       store,
     });
     await screen.findByRole('region', { name: 'Маршрут' });
-    expect(screen.queryByText('Установить «GoPoint»')).not.toBeInTheDocument();
+    expect(screen.queryByText('Установить «Доступная поездка»')).not.toBeInTheDocument();
   });
 });
 

@@ -17,7 +17,7 @@ def test_health() -> None:
 
 def test_meta_has_city_bounds_as_objects() -> None:
     body = client.get("/api/v1/meta").json()
-    assert body["appName"] == "GoPoint"
+    assert body["appName"] == "Доступная поездка"
     assert body["lowFloorOnlyDefault"] is True
     sw = body["cityBounds"]["southWest"]
     ne = body["cityBounds"]["northEast"]

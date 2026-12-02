@@ -50,8 +50,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon-180.png'],
       manifest: {
         id: '/',
-        name: 'GoPoint · Новосибирск',
-        short_name: 'GoPoint',
+        name: 'Доступная поездка · Новосибирск',
+        short_name: 'Доступная поездка',
         description: 'Транспорт Новосибирска на линии сейчас и маршрут по низкопольным машинам',
         lang: 'ru',
         start_url: '/',
@@ -59,7 +59,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         theme_color: GREEN,
-        background_color: GREEN,
+        background_color: '#f7fbfa',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

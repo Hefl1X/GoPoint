@@ -15,7 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.models import Bounds, LatLon, TransportType
 
-APP_NAME = "GoPoint"
+APP_NAME = "Доступная поездка"
 APP_VERSION = "0.1.0"
 
 
@@ -109,7 +109,8 @@ class Settings(BaseSettings):
 
     @property
     def user_agent(self) -> str:
-        return f"{APP_NAME}/{APP_VERSION} (non-commercial accessible transit demo, Novosibirsk)"
+        # HTTP-заголовок остаётся ASCII независимо от отображаемого названия приложения.
+        return f"GoPoint/{APP_VERSION} (non-commercial accessible transit demo, Novosibirsk)"
 
     @property
     def cors_origin_list(self) -> list[str]:
