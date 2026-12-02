@@ -28,7 +28,7 @@ async function mockServer(context: BrowserContext) {
     if (path === '/meta') {
       return route.fulfill({
         json: {
-          appName: 'GoPoint',
+          appName: 'Доступная поездка',
           version: '0.1.0',
           cityBounds: { southWest: point(54.8, 82.7), northEast: point(55.2, 83.2) },
           refreshIntervalS: 30,
@@ -79,12 +79,18 @@ test('манифест и иконки для установки на экран
     short_name: string;
     name: string;
     theme_color: string;
+    background_color: string;
     display: string;
     icons: { src: string; sizes: string; purpose?: string }[];
   };
-  expect(manifest.short_name).toBe('GoPoint');
-  expect(manifest.name).toBe('GoPoint · Новосибирск');
+  expect(manifest.short_name).toBe('Доступная поездка');
+  expect(manifest.name).toBe('Доступная поездка · Новосибирск');
   expect(manifest.theme_color).toBe('#0f6b5c');
+  expect(manifest.background_color).toBe('#f7fbfa');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
+    'content',
+    'Доступная поездка',
+  );
   expect(manifest.display).toBe('standalone');
   expect(manifest.icons.map((i) => i.sizes)).toEqual(['192x192', '512x512', '512x512']);
   expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);

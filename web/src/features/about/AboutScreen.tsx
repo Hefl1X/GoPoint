@@ -29,7 +29,14 @@ export function AboutScreen() {
       {sections.map(([title, text]) => (
         <section key={title} className="card">
           <h2 className="card__title">{title}</h2>
-          <p>{text}</p>
+          {title === ru.about.app ? (
+            <div className="app-brand">
+              <img src="/favicon.svg" width="48" height="48" alt="" />
+              <p>{text}</p>
+            </div>
+          ) : (
+            <p>{text}</p>
+          )}
         </section>
       ))}
     </main>

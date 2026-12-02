@@ -1,4 +1,4 @@
-// Подменённый сервер GoPoint для e2e: сеть наружу не используется,
+// Подменённый сервер Доступная поездка для e2e: сеть наружу не используется,
 // тайлы карты не загружаются.
 import type { Page, Route } from '@playwright/test';
 
@@ -172,7 +172,7 @@ export async function mockServer(
     if (path === '/meta') {
       return route.fulfill({
         json: {
-          appName: 'GoPoint',
+          appName: 'Доступная поездка',
           version: '0.1.0',
           cityBounds: { southWest: point(54.8, 82.7), northEast: point(55.2, 83.2) },
           refreshIntervalS: 30,

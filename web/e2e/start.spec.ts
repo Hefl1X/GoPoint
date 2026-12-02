@@ -23,7 +23,7 @@ async function noHorizontalScroll(page: Page) {
 test('главный экран: карта, число машин, подпись OpenStreetMap', async ({ page }) => {
   await mockServer(page);
   await page.goto('/');
-  await expect(page).toHaveTitle('GoPoint');
+  await expect(page).toHaveTitle('Доступная поездка');
   await expect(page.getByText('На линии сейчас: 1 низкопольная машина')).toBeVisible();
   await expect(page.getByTestId('map-maplibre')).toBeVisible();
   await expect(page.locator('.map-attribution')).toContainText('© OpenStreetMap contributors');
@@ -139,7 +139,7 @@ test('инструкция установки на iPhone и «О приложе
   await noHorizontalScroll(page);
   await noAxeViolations(page);
   await page.goto('/?map=list#/about');
-  await expect(page.getByText('GoPoint · Версия 0.1.0')).toBeVisible();
+  await expect(page.getByText('Доступная поездка · Версия 0.1.0')).toBeVisible();
   await expect(page.getByText(/ЦУГАЭТ/)).toBeVisible();
   await expect(page.getByText(/© OpenStreetMap contributors/)).toBeVisible();
   await noAxeViolations(page);
@@ -183,7 +183,7 @@ test('«О приложении»: источники и подпись OpenStre
   await expect(page.getByRole('heading', { name: 'О приложении' })).toBeVisible();
   await expect(page.getByText(/ЦУГАЭТ/)).toBeVisible();
   await expect(page.getByText(/© OpenStreetMap contributors/)).toBeVisible();
-  await expect(page.getByText('GoPoint · Версия 0.1.0')).toBeVisible();
+  await expect(page.getByText('Доступная поездка · Версия 0.1.0')).toBeVisible();
   await noAxeViolations(page);
 });
 
