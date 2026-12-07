@@ -1,4 +1,4 @@
-// Иконки GoPoint из образца docs/design/AppIcon.dc.html (булавка с символом доступности).
+// Утверждённый логотип «Доступная поездка»: точки по диагонали и пунктирная кривая.
 // Запуск (один раз, файлы лежат в public/): node scripts/make-icons.mjs
 // Рисует SVG браузером Playwright (уже стоит для e2e), новых зависимостей не нужно.
 import { chromium } from '@playwright/test';
@@ -7,16 +7,15 @@ import { fileURLToPath } from 'node:url';
 
 const out = (name) => fileURLToPath(new URL(`../public/${name}`, import.meta.url));
 
-const PIN = `<ellipse cx="256" cy="440" rx="92" ry="14" fill="#ffffff" fill-opacity="0.3"/>
-<polygon points="162,262 350,262 256,432" fill="#ffffff"/>
-<circle cx="256" cy="214" r="106" fill="#ffffff"/>
-<circle cx="260" cy="166" r="14" fill="#0f6b5c"/>
-<path d="M260 188V226H298L316 262M238 206A40 40 0 1 0 292 270" fill="none" stroke="#0f6b5c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
+const ROUTE = `<path d="M24 76C24 24 76 76 76 24" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="5 7"/>
+<circle cx="24" cy="76" r="7.5" fill="#ffffff"/>
+<circle cx="76" cy="24" r="7.5" fill="#ffffff"/>`;
 
 // Обычная иконка: скруглённый квадрат. Maskable и apple-touch: квадрат во всю площадь
-// (система сама скругляет), булавка лежит в центральных 80 %.
-const rounded = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0f6b5c"/>${PIN}</svg>`;
-const square = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0f6b5c"/>${PIN}</svg>`;
+// (система сама скругляет). Уменьшенный знак целиком внутри безопасного круга
+// maskable радиусом 40 % стороны, включая обе точки.
+const rounded = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="26" fill="#0f6b5c"/>${ROUTE}</svg>`;
+const square = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#0f6b5c"/><g transform="translate(8 8) scale(.84)">${ROUTE}</g></svg>`;
 
 writeFileSync(out('favicon.svg'), rounded + '\n');
 

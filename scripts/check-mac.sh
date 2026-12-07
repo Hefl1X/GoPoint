@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Проверка, что на Mac есть всё для работы над GoPoint.
+# Проверка, что на Mac есть всё для работы над Доступная поездка.
 # Запуск: bash scripts/check-mac.sh
 set -u
 
 ok=1
 line() { printf "  %-16s %s\n" "$1" "$2"; }
 
-echo "Проверка компьютера для GoPoint"
+echo "Проверка компьютера для Доступная поездка"
 echo
 
 arch="$(uname -m)"

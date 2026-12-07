@@ -1,4 +1,4 @@
-/* Оформление GoPoint по docs/DESIGN.md: телефон в первую очередь (360×640). */
+/* Оформление Доступная поездка по docs/DESIGN.md: телефон в первую очередь (360×640). */
 :root {
   --map-bg: #e4f1ee;
   --panel: #f7fbfa;
@@ -98,6 +98,20 @@ h1:focus {
 
 .muted {
   color: var(--text-2);
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-brand img {
+  flex: none;
+}
+
+.app-brand p {
+  min-width: 0;
 }
 
 /* ---------- оболочка */

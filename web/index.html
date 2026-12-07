@@ -13,9 +13,9 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="GoPoint" />
+    <meta name="apple-mobile-web-app-title" content="Доступная поездка" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <title>GoPoint</title>
+    <title>Доступная поездка</title>
     <style>
       /* Заставка: видна, пока грузится сайт; React заменяет её первым экраном. */
       .splash {
@@ -26,26 +26,30 @@
         align-items: center;
         justify-content: center;
         gap: 12px;
-        background: #0f6b5c;
-        color: #ffffff;
-        font-family: system-ui, sans-serif;
+        background: #f7fbfa;
+        color: #17332e;
+        font-family: Nunito, system-ui, sans-serif;
         text-align: center;
       }
       .splash__name {
         margin: 8px 0 0;
+        width: 280px;
+        max-width: calc(100% - 32px);
         font-size: 32px;
         font-weight: 800;
+        line-height: 1.1;
       }
       .splash__text {
         margin: 0;
         font-size: 16px;
+        color: #4a625c;
       }
       .splash__bar {
         width: 160px;
         height: 6px;
         margin-top: 16px;
         border-radius: 3px;
-        background: rgba(255, 255, 255, 0.3);
+        background: #d7efe0;
         overflow: hidden;
       }
       .splash__bar::after {
@@ -54,7 +58,7 @@
         width: 40%;
         height: 100%;
         border-radius: 3px;
-        background: #ffffff;
+        background: #0f6b5c;
         animation: splash-bar 1.2s ease-in-out infinite;
       }
       @keyframes splash-bar {
@@ -78,7 +82,7 @@
     <div id="root">
       <div class="splash" role="status">
         <img src="/favicon.svg" width="96" height="96" alt="" />
-        <p class="splash__name">GoPoint</p>
+        <p class="splash__name">Доступная поездка</p>
         <p class="splash__text">Маршруты по транспорту Новосибирска</p>
         <p class="splash__text">Загружаем…</p>
         <div class="splash__bar" aria-hidden="true"></div>

@@ -1,4 +1,4 @@
-// Подменённый сервер GoPoint для e2e: сеть наружу не используется,
+// Подменённый сервер Доступная поездка для e2e: сеть наружу не используется,
 // тайлы карты не загружаются.
 import type { Page, Route } from '@playwright/test';
 
@@ -140,6 +140,7 @@ export async function mockServer(
     searchDown?: boolean;
     searchDelayMs?: number;
     noTransit?: boolean;
+    noLowFloor?: boolean;
     routeDelayMs?: number;
     /** Выбранная цепочка стала недоступной. Новый расчёт возвращает другой рейс. */
     routeChanged?: boolean;
@@ -172,7 +173,7 @@ export async function mockServer(
     if (path === '/meta') {
       return route.fulfill({
         json: {
-          appName: 'GoPoint',
+          appName: 'Доступная поездка',
           version: '0.1.0',
           cityBounds: { southWest: point(54.8, 82.7), northEast: point(55.2, 83.2) },
           refreshIntervalS: 30,
@@ -207,7 +208,8 @@ export async function mockServer(
     if (path === '/route') {
       routeCalls += 1;
       if (options.routeDelayMs) await new Promise((r) => setTimeout(r, options.routeDelayMs));
-      if (options.noTransit) {
+      const body = route.request().postDataJSON() as { lowFloorOnly: boolean };
+      if (options.noTransit || (options.noLowFloor && body.lowFloorOnly)) {
         return route.fulfill({
           json: {
             journeys: [],
@@ -219,7 +221,6 @@ export async function mockServer(
           },
         });
       }
-      const body = route.request().postDataJSON() as { lowFloorOnly: boolean };
       const number = options.routeChanged && routeCalls > 1 ? '36' : '3';
       return route.fulfill({
         json: {

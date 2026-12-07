@@ -1,4 +1,4 @@
-// Как установить GoPoint на iPhone: Safari, «Поделиться», «На экран „Домой“».
+// Как установить Доступная поездка на iPhone: Safari, «Поделиться», «На экран „Домой“».
 import { useEffect, useRef } from 'react';
 import { BackButton } from '../../shared/components';
 import { ru } from '../../shared/ru';
@@ -15,6 +15,10 @@ export function InstallIosScreen() {
         <h1 ref={heading} tabIndex={-1}>
           {ru.install.iosTitle}
         </h1>
+      </div>
+      <div className="app-brand">
+        <img src="/favicon.svg" width="48" height="48" alt="" />
+        <p>{ru.appName}</p>
       </div>
       <p>{ru.install.iosIntro}</p>
       <ol className="install-steps">

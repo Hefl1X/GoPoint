@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Запуск демо GoPoint на этом компьютере одной командой:
+# Запуск демо Доступная поездка на этом компьютере одной командой:
 #   bash scripts/run-demo.sh
 # Остановка: bash scripts/stop-demo.sh
 set -euo pipefail
@@ -46,8 +46,10 @@ if [ -n "$stage8" ]; then
   docker stop $stage8 >/dev/null
 fi
 
-echo "Собираю и запускаю GoPoint (первый раз это может занять несколько минут)..."
-"${compose[@]}" up -d --build
+build_flag=--build
+if [[ "${1:-}" == --no-build ]]; then build_flag=--no-build; fi
+echo "Запускаю Доступная поездка (первый раз это может занять несколько минут)..."
+"${compose[@]}" up -d "$build_flag"
 
 echo -n "Жду, пока сервис ответит"
 for _ in $(seq 1 60); do
@@ -91,7 +93,7 @@ for iface in en0 en1 en2; do
 done
 
 echo
-echo "GoPoint запущен."
+echo "«Доступная поездка» запущена."
 echo "  На этом компьютере:  http://localhost:${port}"
 if [ -n "$lan_ip" ]; then
   echo "  На телефоне:         http://${lan_ip}:${port}   (телефон в той же сети Wi-Fi)"
