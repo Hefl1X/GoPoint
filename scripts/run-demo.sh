@@ -46,8 +46,10 @@ if [ -n "$stage8" ]; then
   docker stop $stage8 >/dev/null
 fi
 
-echo "Собираю и запускаю Доступная поездка (первый раз это может занять несколько минут)..."
-"${compose[@]}" up -d --build
+build_flag=--build
+if [[ "${1:-}" == --no-build ]]; then build_flag=--no-build; fi
+echo "Запускаю Доступная поездка (первый раз это может занять несколько минут)..."
+"${compose[@]}" up -d "$build_flag"
 
 echo -n "Жду, пока сервис ответит"
 for _ in $(seq 1 60); do

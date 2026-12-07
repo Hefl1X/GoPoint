@@ -2,7 +2,7 @@
 // FriendlyNoRoute, FriendlyOffline, FriendlyRerouted, OutsideCity). Маршрут не заменяется
 // молча: при пересчёте решает человек.
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   arrivalText,
   firstRide,
@@ -51,6 +51,12 @@ export function RoutePanel({
   onJourney: (journey: Journey | null) => void;
 }) {
   const plan = useRoutePlan(points, lowFloorOnly);
+  const previewNeeded =
+    lowFloorOnly &&
+    (plan.data?.status === 'no_transit' || plan.data?.status === 'transit_unavailable');
+  const general = useRoutePlan(previewNeeded ? points : null, false);
+  const { setLowFloorOnly } = useSettings();
+  const [previewChoice, setPreviewChoice] = useState<Journey | null>(null);
   const online = useOnline();
   const client = useQueryClient();
   const [cancelled, setCancelled] = useState(false);
@@ -58,7 +64,9 @@ export function RoutePanel({
 
   const retry = () => {
     setCancelled(false);
+    setPreviewChoice(null);
     void plan.refetch();
+    if (previewNeeded) void general.refetch();
   };
 
   if (cancelled) {
@@ -141,7 +149,20 @@ export function RoutePanel({
       plannedAt={new Date(plan.dataUpdatedAt).toISOString()}
       lowFloorOnly={lowFloorOnly}
       onJourney={onJourney}
+      departurePreview={
+        previewNeeded ? (
+          <DeparturePreview
+            plan={general.isError ? undefined : general.data}
+            loading={general.isFetching}
+          />
+        ) : null
+      }
       onPlanAgain={retry}
+      previewChoice={previewChoice}
+      onShowAny={() => {
+        setPreviewChoice(general.data ? earliestBoarding(general.data) : null);
+        setLowFloorOnly(false);
+      }}
       selectFirst={!chooseReplacement}
       onFindReplacement={() => {
         setChooseReplacement(true);
@@ -160,6 +181,53 @@ type Option =
       readonly walk: WalkStep;
     };
 
+const boardingDate = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Asia/Novosibirsk',
+  day: 'numeric',
+  month: 'long',
+});
+
+function departureLabel(ride: RideStep) {
+  return `${boardingDate.format(new Date(ride.departAt))}, ${formatTime(ride.departAt)} ${ride.timeSource === 'scheduled' ? 'по расписанию' : 'по прогнозу'}`;
+}
+
+function earliestBoarding(plan: RoutePlan): Journey | null {
+  let earliest: Journey | null = null;
+  let time = Infinity;
+  for (const journey of plan.journeys) {
+    const ride = firstRide(journey);
+    if (ride && Date.parse(ride.departAt) < time) {
+      earliest = journey;
+      time = Date.parse(ride.departAt);
+    }
+  }
+  return earliest;
+}
+
+function DeparturePreview({
+  plan,
+  loading,
+  lowFloorUnconfirmed = true,
+}: {
+  plan: RoutePlan | undefined;
+  loading: boolean;
+  lowFloorUnconfirmed?: boolean;
+}) {
+  if (loading) return <p>Проверяем общее расписание…</p>;
+  if (!plan || plan.status === 'transit_unavailable')
+    return <p>Не удалось проверить общее расписание.</p>;
+  const journey = earliestBoarding(plan);
+  const ride = journey && firstRide(journey);
+  if (!ride)
+    return <p>{plan.status === 'walk_better' ? ru.route.walkBetterTitle : ru.route.noneAny}</p>;
+  return (
+    <p>
+      Ближайшая посадка из найденных вариантов: {rideName(ride)}, «{ride.boardStop.name}» —{' '}
+      {departureLabel(ride)}.{lowFloorUnconfirmed && ' Низкий пол для этой поездки не подтверждён.'}
+    </p>
+  );
+}
+
 /**
  * До трёх вариантов на транспорте (быстрее всего, меньше пересадок, меньше пешком)
  * и путь пешком отдельной карточкой. Пешком никогда не подменяет транспорт: это выбор человека.
@@ -167,6 +235,9 @@ type Option =
 function RouteOptions({
   data,
   plannedAt,
+  departurePreview,
+  previewChoice,
+  onShowAny,
   lowFloorOnly,
   onJourney,
   onPlanAgain,
@@ -175,13 +246,15 @@ function RouteOptions({
 }: {
   data: RoutePlan;
   plannedAt: string;
+  departurePreview: ReactNode;
+  previewChoice: Journey | null;
+  onShowAny: () => void;
   lowFloorOnly: boolean;
   onJourney: (journey: Journey | null) => void;
   onPlanAgain: () => void;
   selectFirst: boolean;
   onFindReplacement: () => void;
 }) {
-  const { setLowFloorOnly } = useSettings();
   // Один и тот же набор объектов на весь расчёт: карта получает маршрут без лишних перерисовок.
   const options = useMemo(() => {
     const list: Option[] = data.journeys.map((journey) => ({
@@ -199,13 +272,19 @@ function RouteOptions({
     }
     return list;
   }, [data, plannedAt]);
-  const walkBetter = data.status === 'walk_better' && data.journeys.length === 0;
+  const walkBetter = data.status === 'walk_better';
   const noTransit = data.status === 'no_transit';
   const unavailable = data.status === 'transit_unavailable';
   // Когда транспорта нет (или пешком быстрее), путь пешком не открывается сам: человек
   // выбирает его кнопкой.
+  const initialJourney =
+    previewChoice && data.journeys.includes(previewChoice)
+      ? previewChoice
+      : selectFirst && !walkBetter
+        ? data.journeys[0]
+        : null;
   const [selectedId, setSelectedId] = useState<string | null>(
-    selectFirst && data.journeys[0] ? journeyKey(data.journeys[0]) : null,
+    initialJourney ? journeyKey(initialJourney) : null,
   );
   const selected = options.find((o) => o.id === selectedId) ?? null;
 
@@ -217,15 +296,16 @@ function RouteOptions({
     <>
       {noTransit || unavailable ? (
         <StatusBlock
-          title={unavailable ? ru.route.unavailableTitle : ru.route.noneTitle}
-          text={
+          title={
             unavailable
-              ? ru.route.unavailable
+              ? ru.route.unavailableTitle
               : lowFloorOnly
                 ? ru.route.noneLowFloor
-                : ru.route.noneAny
+                : ru.route.noneTitle
           }
         >
+          {unavailable ? <p>{ru.route.unavailable}</p> : !lowFloorOnly && <p>{ru.route.noneAny}</p>}
+          {departurePreview}
           <div className="button-row">
             <button type="button" className="button button--outline" onClick={onPlanAgain}>
               {ru.route.refresh}
@@ -235,20 +315,18 @@ function RouteOptions({
             </button>
           </div>
           {(noTransit || unavailable) && lowFloorOnly ? (
-            <button
-              type="button"
-              className="button button--outline"
-              onClick={() => {
-                setLowFloorOnly(false);
-              }}
-            >
+            <button type="button" className="button button--outline" onClick={onShowAny}>
               {ru.live.showAny}
             </button>
           ) : null}
         </StatusBlock>
       ) : null}
       {walkBetter ? (
-        <StatusBlock title={ru.route.walkBetterTitle} text={ru.route.walkBetter} />
+        <StatusBlock title={ru.route.walkBetterTitle} text={ru.route.walkBetter}>
+          {data.journeys.length > 0 && (
+            <DeparturePreview plan={data} loading={false} lowFloorUnconfirmed={false} />
+          )}
+        </StatusBlock>
       ) : null}
       {options.length > 1 || (!selected && options.length > 0) ? (
         <Variants options={options} selectedId={selectedId} onSelect={setSelectedId} />
@@ -522,7 +600,10 @@ function RideRow({ step, journey, now }: { step: RideStep; journey: Journey; now
       <span className="route-step__text">
         <span className="route-step__title">{ru.route.rideTitle(rideName(step), step.toward)}</span>
         <span className="route-step__sub">
-          {ru.route.board(step.boardStop.name, formatTime(step.departAt))}
+          {ru.route.board(
+            step.boardStop.name,
+            step.timeSource === 'scheduled' ? departureLabel(step) : formatTime(step.departAt),
+          )}
         </span>
         <span className="route-step__sub">
           {ru.route.alight(step.alightStop.name, stopsText(step.stopsCount))}

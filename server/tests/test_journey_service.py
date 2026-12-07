@@ -215,9 +215,7 @@ async def test_transit_must_beat_direct_walking(walk_s: int, status: str) -> Non
     result = await _service(planner, lambda: None).plan(A, B, graph=GRAPH, low_floor_only=False)
     assert result.status == status
     assert result.walk == walk.leg
-    assert tuple(option.journey for option in result.options) == (
-        (short_ride,) if status == "ok" else ()
-    )
+    assert tuple(option.journey for option in result.options) == (short_ride,)
 
 
 @pytest.mark.parametrize("second_ride_changed", [False, True])

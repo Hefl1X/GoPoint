@@ -100,7 +100,7 @@ export const ru = {
     stairs: 'на пути есть лестница или эскалатор',
     rideTitle: (name: string, toward: string | null) =>
       toward ? `${name}, в сторону «${toward}»` : name,
-    board: (stop: string, time: string) => `Посадка на «${stop}» ≈ в ${time}`,
+    board: (stop: string, time: string) => `Посадка на «${stop}» · ${time}`,
     alight: (stop: string, stops: string) => `Выйти на «${stop}», ${stops}`,
     arrivesIn: (minutes: number) =>
       minutes === 0 ? 'подъезжает' : `подъезжает, ≈ ${String(minutes)} мин`,
@@ -122,9 +122,9 @@ export const ru = {
     walkBetterTitle: 'Пешком быстрее',
     walkBetter:
       'На транспорте сейчас получится дольше, чем пешком. Путь пешком — в карточке «Пешком».',
-    noneTitle: 'Транспорта сейчас нет',
-    noneLowFloor: 'Сейчас между этими точками нет подходящих подтверждённых низкопольных рейсов.',
-    noneAny: 'Сейчас в расписании нет подходящих рейсов между этими точками.',
+    noneTitle: 'Подходящий рейс не найден',
+    noneLowFloor: 'Низкопольный рейс не подтверждён',
+    noneAny: 'В ближайшие сутки подходящий рейс между этими точками не найден.',
     refresh: 'Обновить',
     otherPoints: 'Выбрать другие точки',
     offline:

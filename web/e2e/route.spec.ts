@@ -70,11 +70,23 @@ test('фильтр по умолчанию применяется и при по
 test('транспорта нет: серый блок, без пешего маршрута', async ({ page }) => {
   await mockServer(page, { noTransit: true });
   await setPoints(page);
-  await expect(page.getByText('Транспорта сейчас нет').first()).toBeVisible();
+  await expect(page.getByText('Низкопольный рейс не подтверждён')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Обновить' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Выбрать другие точки' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Маршрут', exact: true })).toHaveCount(0);
   await noAxeViolations(page);
+});
+
+test('общий рейс виден без отключения фильтра низкого пола', async ({ page }) => {
+  await mockServer(page, { noLowFloor: true, scheduledOnly: true });
+  await setPoints(page);
+  await expect(
+    page.getByText(/Ближайшая посадка.*Автобус 3.*Университет.*по расписанию/),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Маршрут', exact: true })).toHaveCount(0);
+  await noAxeViolations(page);
+  await page.getByRole('button', { name: 'Показать любой транспорт' }).click();
+  await expect(page.getByRole('region', { name: 'Маршрут', exact: true })).toBeVisible();
 });
 
 test('медленный расчёт: «Ищем маршрут…», потом маршрут', async ({ page }) => {

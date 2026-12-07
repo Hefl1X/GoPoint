@@ -117,7 +117,7 @@ WalkingDep = Annotated[WalkingService, Depends(get_walking)]
 JourneyDep = Annotated[JourneyService, Depends(get_journey_service)]
 RealtimeDep = Annotated[RealtimeService | None, Depends(get_realtime)]
 
-NO_TRANSIT_MESSAGE = "Транспорта сейчас нет"
+NO_TRANSIT_MESSAGE = "Подходящий рейс не найден"
 WALK_BETTER_MESSAGE = "Пешком быстрее"
 STATUS_MESSAGE = {
     "no_transit": NO_TRANSIT_MESSAGE,

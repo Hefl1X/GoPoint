@@ -88,15 +88,31 @@ describe('маршрут найден', () => {
 
 describe('нет маршрута и ошибки', () => {
   it('«Показать любой транспорт» перестраивает маршрут с теми же точками', async () => {
+    const fastest = journey({ lowFloorOnly: false });
+    const earlier = {
+      ...fastest,
+      steps: fastest.steps.map((step) =>
+        step.kind === 'ride'
+          ? {
+              ...step,
+              tripId: 'earlier',
+              departAt: inMinutes(8),
+              line: { ...step.line, number: '8' },
+            }
+          : step,
+      ),
+    };
     const planRoute = vi.fn((_points: unknown, lowFloorOnly: boolean) =>
       Promise.resolve(
         lowFloorOnly
           ? { status: 'transit_unavailable' as const, journeys: [], walk: null }
-          : { status: 'ok' as const, journeys: [journey({ lowFloorOnly: false })], walk: null },
+          : { status: 'ok' as const, journeys: [fastest, earlier], walk: null },
       ),
     );
     renderRoute(fakeApi({ planRoute }));
+    expect(await screen.findByText(/Ближайшая посадка.*Автобус 8/)).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: 'Показать любой транспорт' }));
+    expect(await screen.findByRole('heading', { name: /^Автобус 8/ })).toBeVisible();
     expect(await screen.findByRole('region', { name: 'Маршрут' })).toBeVisible();
     expect(planRoute).toHaveBeenLastCalledWith(
       { origin: TRIP.from.point, destination: TRIP.to.point },
@@ -111,12 +127,13 @@ describe('нет маршрута и ошибки', () => {
       Promise.resolve({ status: 'no_transit' as const, journeys: [], walk: null }),
     );
     renderRoute(fakeApi({ planRoute }));
-    expect(await screen.findByText('Транспорта сейчас нет')).toBeVisible();
+    expect(await screen.findByText('Низкопольный рейс не подтверждён')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Маршрут' })).toBeNull();
+    expect(await screen.findByText(/В ближайшие сутки/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Показать любой транспорт' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));
     await vi.waitFor(() => {
-      expect(planRoute).toHaveBeenCalledTimes(2);
+      expect(planRoute).toHaveBeenCalledTimes(4);
     });
     fireEvent.click(screen.getByRole('button', { name: 'Выбрать другие точки' }));
     expect(window.location.hash).toBe('#/search/to');
@@ -352,7 +369,7 @@ describe('варианты маршрута и путь пешком (запро
       ),
     });
     renderRoute(api);
-    expect(await screen.findByText('Транспорта сейчас нет')).toBeVisible();
+    expect(await screen.findByText('Низкопольный рейс не подтверждён')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Маршрут' })).toBeNull();
     const card = screen.getByRole('button', { name: /Пешком/ });
     expect(card).toHaveTextContent('на пути есть лестница или эскалатор');

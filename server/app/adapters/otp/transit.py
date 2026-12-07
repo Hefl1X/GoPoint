@@ -119,20 +119,37 @@ class OtpTransitPlanner:
         self, origin: Place, destination: Place, *, at: datetime, low_floor_only: bool
     ) -> TripPlan:
         feed = LOW_FEED if low_floor_only else ALL_FEED
-        body = await self._query(
-            PLAN_QUERY,
-            {
-                "from": location_input(origin),
-                "to": location_input(destination),
-                "departure": at.isoformat(),
-                "window": f"{self._horizon_min}m",
-                "agency": f"{feed}:{AGENCY_ID}",
-                "speed": self._speed_mps,
-                "boardSlack": f"{self._board_slack_s}s",
-                "transferSlack": f"{self._transfer_slack_s}s",
-            },
-        )
-        return parse_plan(body, feed)
+        variables: dict[str, object] = {
+            "from": location_input(origin),
+            "to": location_input(destination),
+            "departure": at.isoformat(),
+            "window": f"{self._horizon_min}m",
+            "agency": f"{feed}:{AGENCY_ID}",
+            "speed": self._speed_mps,
+            "boardSlack": f"{self._board_slack_s}s",
+            "transferSlack": f"{self._transfer_slack_s}s",
+        }
+        plan = parse_plan(await self._query(PLAN_QUERY, variables), feed)
+        if (
+            low_floor_only
+            or not plan.graph_version
+            or any(journey.rides for journey in plan.journeys)
+            or plan.routing_errors
+            - {
+                "NO_TRANSIT_CONNECTION",
+                "NO_TRANSIT_CONNECTION_IN_SEARCH_WINDOW",
+                "NO_DIRECT_MODE_CONNECTION",
+                "WALKING_BETTER_THAN_TRANSIT",
+            }
+        ):
+            return plan
+
+        # Второй поиск только по общему расписанию включает утро после ночного перерыва.
+        variables["window"] = "24h"
+        later = parse_plan(await self._query(PLAN_QUERY, variables), feed)
+        if later.graph_version != plan.graph_version:
+            raise TransitPlannerUnavailableError("Версия расписания сменилась во время поиска")
+        return later
 
     async def timetable(self, occurrence: TripOccurrence, *, low_floor_only: bool) -> TripLookup:
         feed = LOW_FEED if low_floor_only else ALL_FEED

@@ -107,6 +107,33 @@ async def test_request_isolates_profile_and_preserves_night_boarding() -> None:
     assert len(ride.geometry) == 2
 
 
+async def test_general_search_finds_later_service_without_vehicle() -> None:
+    windows = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        variables = json.loads(request.content)["variables"]
+        assert variables["agency"] == "gopoint-all:tsugaet"
+        assert variables["departure"] == AT.isoformat()
+        windows.append(variables["window"])
+        if variables["window"] == "60m":
+            return httpx.Response(200, json=_response([], errors=["NO_TRANSIT_CONNECTION"]))
+        leg = _leg(estimate=None)
+        leg["start"]["scheduledTime"] = "2026-11-25T06:10:00+07:00"
+        leg["end"]["scheduledTime"] = "2026-11-25T06:25:00+07:00"
+        leg["serviceDate"] = "2026-11-25"
+        body = json.dumps(_response([leg])).replace("gopoint-low:", "gopoint-all:")
+        return httpx.Response(200, content=body)
+
+    planner = _planner(httpx.MockTransport(handle))
+    try:
+        plan = await planner.plan(A, B, at=AT, low_floor_only=False)
+    finally:
+        await planner.aclose()
+    assert windows == ["60m", "24h"]
+    ride = plan.journeys[0].rides[0]
+    assert ride.time_source == "scheduled" and ride.depart_at.hour == 6
+
+
 def test_unversioned_walking_and_expired_calendar_are_distinct_from_transport() -> None:
     walk = {
         **_leg(),

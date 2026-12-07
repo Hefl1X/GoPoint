@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from app.domain.geo import distance_m
 from app.domain.low_floor import LowFloorSnapshot, TripOccurrence, allows_low_floor
@@ -133,20 +134,29 @@ class JourneyService:
             )
         ]
         if not eligible:
-            return JourneyChoices(
-                "transit_unavailable" if rides or not graph.complete_coverage else "no_transit",
-                version,
-                walk=walk,
-            )
+            status: Literal["transit_unavailable", "walk_better", "no_transit"]
+            if rides or not graph.complete_coverage:
+                status = "transit_unavailable"
+            elif (
+                not low_floor_only
+                and walk
+                and "WALKING_BETTER_THAN_TRANSIT" in result.routing_errors
+            ):
+                status = "walk_better"
+            else:
+                status = "no_transit"
+            return JourneyChoices(status, version, walk=walk)
         if walk is not None:
             walk_arrives = at + timedelta(seconds=walk.duration_s)
-            eligible = [
+            faster = [
                 journey
                 for journey in eligible
                 if journey.arrive_at < walk_arrives and _walking_seconds(journey) < walk.duration_s
             ]
-            if not eligible:
-                return JourneyChoices("walk_better", version, walk=walk)
+            if not faster:
+                next_trip = min(eligible, key=lambda journey: journey.rides[0].depart_at)
+                return JourneyChoices("walk_better", version, (JourneyOption(next_trip, ()),), walk)
+            eligible = faster
         return JourneyChoices("ok", version, _options(eligible), walk)
 
     async def _walk(
